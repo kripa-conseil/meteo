@@ -290,8 +290,9 @@ function readModels(i,key,unit,dec){
  return h;
 }
 const col=(key)=>{const fc=S.fc;return fc.hrs.map((_,i)=>Object.values(fc.m).map(d=>d[key][i]).filter(v=>v!=null))};
-const nowIdx=()=>{const n=new Date();return S.date===ymd(n)&&S.fc?S.fc.hrs.indexOf(n.getHours()):null};
-const defIdx=()=>{const ni=nowIdx();return ni!=null&&ni>=0?ni:(S.fc?S.fc.hrs.indexOf(15):0)};
+const hrsOf=()=>S.fc?S.fc.hrs:S.ens?S.ens.hrs:[];
+const nowIdx=()=>{const n=new Date();return S.date===ymd(n)?hrsOf().indexOf(n.getHours()):null};
+const defIdx=()=>{const ni=nowIdx();return ni!=null&&ni>=0?ni:Math.max(0,hrsOf().indexOf(15))};
 function circMean(a){a=a.filter(v=>v!=null);if(!a.length)return null;let x=0,y=0;a.forEach(d=>{x+=Math.cos(d*Math.PI/180);y+=Math.sin(d*Math.PI/180)});return(Math.atan2(y,x)*180/Math.PI+360)%360}
 const card=d=>["N","NE","E","SE","S","SO","O","NO"][Math.round(d/45)%8];
 
