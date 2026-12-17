@@ -114,3 +114,17 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .todo{border-radius:14px;padding:12px 14px;background:#fff6e5;margin:8px 0}
 .qa{display:flex;flex-direction:column;gap:8px;margin:8px 0}.qa .btn{justify-content:flex-start;white-space:normal;text-align:left}
 html{scroll-padding-top:70px}
+/* carte du vent */
+.wm{position:relative;overflow:hidden;border-radius:14px;background:#dfe6ea;height:300px;margin:4px auto 8px;max-width:640px}
+.wm .wmt img{position:absolute;max-width:none}
+.wm canvas{position:absolute;left:0;top:0}
+#wmf{opacity:.5}
+.wml{position:absolute;inset:0;pointer-events:none}
+.wmlab{position:absolute;transform:translate(-4px,-4px);font-size:11px;line-height:1.15;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8);white-space:nowrap}
+.wmlab i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;border:1px solid #333;vertical-align:middle;margin-right:3px}
+.wmlab b{display:block;margin-left:10px;font-size:12px}
+.wmlab em{font-style:normal;margin-left:3px;padding:0 4px;border-radius:8px;color:#fff;text-shadow:none}
+.wmc{position:absolute;right:4px;bottom:2px;font-size:9px;color:#333;background:rgba(255,255,255,.6);padding:0 3px;border-radius:3px}
+.wmbar,.wmleg{max-width:640px;margin-left:auto;margin-right:auto}.wmbar{display:flex;align-items:center;gap:10px}.wmbar input{flex:1}.wmbar b{min-width:40px;text-align:right}
+.wmleg{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--mut);margin:6px auto}.wmleg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:2px;vertical-align:middle}
+.wmlab.rt{transform:translate(calc(-100% + 4px),-4px);text-align:right}.wmlab.rt b{margin:0 10px 0 0}

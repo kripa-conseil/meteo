@@ -140,8 +140,8 @@ function render() {
     <div><b>${arrow(c.dir[i], 13)} ${DIR(c.dir[i])} ${r0(c.w[i])}</b><span style="color:${gcol(c.g[i])};font-weight:700">${r0(c.g[i])} km/h</span></div>
     <div><b>${c.neb[i]} %</b><span>nuages</span></div><div><b>${r0(c.hum[i])} %</b><span>humidité</span></div></div></div>`).join("") + `</div>
     <p class="note">Valeurs médianes des modèles ; probabilité de pluie = part des 122 scénarios d'ensemble qui mouillent. Ciel : dégagé &lt; 10 % couvert, quelques nuages &lt; 1/3, éclaircies ≈ 1/2, très nuageux &gt; 2/3, couvert = jamais de soleil. « Incertain » : les modèles décrivent 4 ciels différents ou plus.</p>`);
-  /* carte du vent : à venir */
-  o += card("Carte du vent", "g_vent", `<p class="muted">La carte animée façon Windfinder arrive dans la prochaine version de l'appli.</p>`);
+  /* carte du vent animée (js/vent.js) */
+  o += M.ventCard();
   /* montagne */
   o += montagne(day);
   /* mer */
@@ -171,6 +171,7 @@ function render() {
   fillTextes(day);
   D.c = c; D.h = h; D.pm = pm; D.nowIdx = nowIdx;
   drawCharts();
+  M.ventInit(day, D.S.place);
 }
 /* textes rédigés chaque matin par Claude (chiffrés dans le dépôt) : remplacent les textes automatiques */
 async function fillTextes(day) {
@@ -196,6 +197,7 @@ function runsLine() {
     if (p.length && $("tRuns")) $("tRuns").textContent = "Derniers runs : " + p.join(" · ") + ", heures de Paris."; });
 }
 function drawCharts() {
+  M.ventRedraw();
   if (!D || !D.c || !$("tc1")) return;
   const {c, h, pm, nowIdx} = D, ms = Object.keys(pm.m);
   const tc = h.map((_, i) => ms.map(k => pm.m[k].t[i]));
