@@ -36,6 +36,7 @@ async function load(S) {
   const pts = [p].concat(nearP ? [] : [M.PERPIGNAN], [M.SAINT_NAZAIRE], M.SPOTS);
   const iP = nearP ? 0 : 1, iSN = iP + 1, iSp = iSN + 1;
   M.status("Chargement du bulletin…");
+  fillTextes(day);  /* encadré de la clé : affiché sans attendre les prévisions */
   const LL = a => "latitude=" + a.map(x => x.lat).join(",") + "&longitude=" + a.map(x => x.lon).join(",");
   const u = {
     main: `https://api.open-meteo.com/v1/forecast?${LL(pts)}&hourly=${VARS}&models=${MODELS()}&timezone=auto&start_date=${day}&end_date=${end}` + (p.alt != null ? "&elevation=" + pts.map((x, i) => i === 0 ? p.alt : "nan").join(",") : ""),
@@ -120,7 +121,6 @@ function render() {
       ["Durée", sun.duree != null ? M.hm(sun.duree) + (sun.delta != null ? ` (${M.sg(sun.delta)} min)` : "") : "—"]].map(([k, v]) => `<div><div class="gs">${k}</div><b>${v}</b></div>`).join("")}</div>
     <div class="gs">Heures dorées : ${M.hm(sun.doree[0][0])} – ${M.hm(sun.doree[0][1])} et ${M.hm(sun.doree[1][0])} – ${M.hm(sun.doree[1][1])}. Soleil à ${r0(sun.hauteur)}° à midi. Calcul local, sans le relief.</div></div>`;
   o += `</div>`; // fin hero
-  o += `<div id="tSecret"></div>`;
 
   /* radar : liens (les images Meteociel ne peuvent pas être republiées) */
   o += card("Radar et orages", "g_pluie", `<p>Images en direct chez Meteociel (usage personnel, non republiables ici) :</p>
@@ -174,9 +174,9 @@ function render() {
 }
 /* textes rédigés chaque matin par Claude (chiffrés dans le dépôt) : remplacent les textes automatiques */
 async function fillTextes(day) {
-  const T = await M.textes(day), host = $("tSecret"); if (!host) return;
-  M.secretCard(host, () => fillTextes(day));
-  if (!T) return;
+  const T = await M.textes(day), host = $("secretHost");
+  M.secretCard(host, () => { fillTextes(day); });
+  if (!T || !$("tSum")) return;
   const set = (id, txt) => { const e = $(id); if (e && txt) { e.textContent = txt; e.hidden = false; } };
   set("tSum", T.resume);
   if (T.confiance && T.confiance.niveau) { const n = T.confiance.niveau; $("tConf").innerHTML = `<span class="conf ${esc(n[0])}">Confiance ${esc(n)}</span> ${esc(T.confiance.raison || "")}`; }

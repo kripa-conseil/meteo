@@ -13,6 +13,7 @@ function route() {
   document.querySelectorAll("nav.tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.t === S.tab ? "page" : "false"));
   document.querySelectorAll("section.view").forEach(v => v.hidden = v.id !== "v-" + S.tab);
   $("ctx").hidden = S.tab === "formation";
+  $("secretHost").hidden = S.tab !== "aujourdhui";
   refresh();
 }
 $("tabs").innerHTML = TABS.map(([k, t]) => `<a href="#${k}" data-t="${k}">${t}</a>`).join("");
