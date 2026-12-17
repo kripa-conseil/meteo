@@ -197,20 +197,20 @@
       if (anim.reset) { anim.reset = false; ctx.clearRect(0, 0, V.W, V.H); }
       if (anim.play && t - anim.last > 900) { anim.last = t; let h = G.h + 1; if (h > 20 || G.H[h].w[0][0] == null) h = 7; document.getElementById("wmh").value = h; setHour(h); }
       // vitesse à l'écran en px par SECONDE (indépendante de l'écran : un Mac 120 Hz n'accélère plus les traînées),
-      // accentuée (puissance 1,5) : ≈ 12 px/s à 10 km/h, 60 px/s à 30 km/h, 180 px/s à 60 km/h
+      // proportionnelle au vent : 2 px/s par km/h (20 px/s à 10 km/h, 60 à 30, 120 à 60)
       const dt = Math.min(50, t - (anim.t || t)) / 1000; anim.t = t; if (!dt) return;
-      const K = 0.38 * dt * Math.min(1.6, 2 ** ((V.z - V.home.z) / 3));
+      const K = 2 * dt * Math.min(1.6, 2 ** ((V.z - V.home.z) / 3));
       ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = `rgba(0,0,0,${Math.pow(0.94, dt * 60)})`; ctx.fillRect(0, 0, V.W, V.H);
       ctx.globalCompositeOperation = "source-over";
-      const paths = [new Path2D(), new Path2D(), new Path2D()];   // faible < 20, moyen < 45, fort : traits de plus en plus marqués
+      const paths = [...Array(7)].map(() => new Path2D());   // traits de plus en plus marqués par paliers de 10 km/h
       for (const p of P) {
         const f = field(p.x, p.y); if (!f) { born(p); continue; }
-        const sp = Math.hypot(f.u, f.v), eff = Math.max(sp, 3), m = eff * Math.sqrt(eff) / Math.max(sp, 1e-6);
+        const sp = Math.hypot(f.u, f.v), eff = Math.max(sp, 3), m = eff / Math.max(sp, 1e-6);
         const nx = p.x + f.u * m * K, ny = p.y - f.v * m * K;
-        const pa = paths[sp < 20 ? 0 : sp < 45 ? 1 : 2]; pa.moveTo(p.x, p.y); pa.lineTo(nx, ny); p.x = nx; p.y = ny; p.a += dt * 60;
+        const pa = paths[Math.min(6, Math.floor(sp / 10))]; pa.moveTo(p.x, p.y); pa.lineTo(nx, ny); p.x = nx; p.y = ny; p.a += dt * 60;
         if (p.a > p.life || nx < 0 || ny < 0 || nx > V.W || ny > V.H) born(p);
       }
-      [[.7, 1.1], [.85, 1.5], [.95, 2]].forEach(([al, lw], k) => { ctx.strokeStyle = `rgba(255,255,255,${al})`; ctx.lineWidth = lw; ctx.stroke(paths[k]); });
+      paths.forEach((_, k) => { const al = .6 + .06 * k, lw = 1 + .2 * k; ctx.strokeStyle = `rgba(255,255,255,${al})`; ctx.lineWidth = lw; ctx.stroke(paths[k]); });
     };
     anim.raf = requestAnimationFrame(frame);
   }
