@@ -196,17 +196,21 @@
       if (document.hidden || host.offsetParent === null) return;
       if (anim.reset) { anim.reset = false; ctx.clearRect(0, 0, V.W, V.H); }
       if (anim.play && t - anim.last > 900) { anim.last = t; let h = G.h + 1; if (h > 20 || G.H[h].w[0][0] == null) h = 7; document.getElementById("wmh").value = h; setHour(h); }
-      const K = 0.045 * V.W / 400 * Math.min(2, 2 ** ((V.z - V.home.z) / 2));   // px par image et par km/h ; un peu plus vite quand on zoome
-      ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = "rgba(0,0,0,.9)"; ctx.fillRect(0, 0, V.W, V.H);
-      ctx.globalCompositeOperation = "source-over"; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.2; ctx.beginPath();
+      // vitesse à l'écran en px par SECONDE (indépendante de l'écran : un Mac 120 Hz n'accélère plus les traînées),
+      // accentuée (puissance 1,5) : ≈ 12 px/s à 10 km/h, 60 px/s à 30 km/h, 180 px/s à 60 km/h
+      const dt = Math.min(50, t - (anim.t || t)) / 1000; anim.t = t; if (!dt) return;
+      const K = 0.38 * dt * Math.min(1.6, 2 ** ((V.z - V.home.z) / 3));
+      ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = `rgba(0,0,0,${Math.pow(0.94, dt * 60)})`; ctx.fillRect(0, 0, V.W, V.H);
+      ctx.globalCompositeOperation = "source-over";
+      const paths = [new Path2D(), new Path2D(), new Path2D()];   // faible < 20, moyen < 45, fort : traits de plus en plus marqués
       for (const p of P) {
         const f = field(p.x, p.y); if (!f) { born(p); continue; }
-        const sp = Math.hypot(f.u, f.v), m = Math.max(sp, 6) / Math.max(sp, 1e-6);   // vitesse visuelle mini : on lit le sens même par vent calme
+        const sp = Math.hypot(f.u, f.v), eff = Math.max(sp, 3), m = eff * Math.sqrt(eff) / Math.max(sp, 1e-6);
         const nx = p.x + f.u * m * K, ny = p.y - f.v * m * K;
-        ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); p.x = nx; p.y = ny; p.a++;
+        const pa = paths[sp < 20 ? 0 : sp < 45 ? 1 : 2]; pa.moveTo(p.x, p.y); pa.lineTo(nx, ny); p.x = nx; p.y = ny; p.a += dt * 60;
         if (p.a > p.life || nx < 0 || ny < 0 || nx > V.W || ny > V.H) born(p);
       }
-      ctx.stroke();
+      [[.7, 1.1], [.85, 1.5], [.95, 2]].forEach(([al, lw], k) => { ctx.strokeStyle = `rgba(255,255,255,${al})`; ctx.lineWidth = lw; ctx.stroke(paths[k]); });
     };
     anim.raf = requestAnimationFrame(frame);
   }
