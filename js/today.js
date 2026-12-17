@@ -122,8 +122,8 @@ function render() {
     <div class="gs">Heures dorées : ${M.hm(sun.doree[0][0])} – ${M.hm(sun.doree[0][1])} et ${M.hm(sun.doree[1][0])} – ${M.hm(sun.doree[1][1])}. Soleil à ${r0(sun.hauteur)}° à midi. Calcul local, sans le relief.</div></div>`;
   o += `</div>`; // fin hero
 
-  /* radar : liens (les images Meteociel ne peuvent pas être republiées) */
-  o += card("Radar et orages", "g_pluie", `<p>Images en direct chez Meteociel (usage personnel, non republiables ici) :</p>
+  /* radar animé (RainViewer) + liens Meteociel (images non republiables ici) */
+  o += card("Radar de pluie, 2 dernières heures", "g_pluie", M.radarCard() + `<p class="note">Mosaïque des radars européens via RainViewer, une image toutes les 10 min. La version gratuite s'arrête au zoom régional : en zoomant plus, l'image s'agrandit sans gagner en détail. Plus fin et avec la neige et la foudre, chez Meteociel :</p>
     <p class="links"><a class="btn alt" href="https://www.meteociel.fr/observations-meteo/radar2.php?region=so&mode=1&freq=15" rel="noopener">Radar pluie et neige, sud-ouest</a>
     <a class="btn alt" href="https://www.meteociel.fr/observations-meteo/radar2.php?region=no&mode=1&freq=15" rel="noopener">Radar, nord-ouest (Saint-Nazaire)</a>
     <a class="btn alt" href="https://www.meteociel.fr/observations-meteo/foudre.php" rel="noopener">Impacts de foudre</a></p>`);
@@ -174,6 +174,7 @@ function render() {
   drawCharts();
   M.ventInit(day, D.S.place);
   M.windyInit(D.S.place);
+  M.radarInit(D.S.place);
 }
 /* textes rédigés chaque matin par Claude (chiffrés dans le dépôt) : remplacent les textes automatiques */
 async function fillTextes(day) {
@@ -199,7 +200,7 @@ function runsLine() {
     if (p.length && $("tRuns")) $("tRuns").textContent = "Derniers runs : " + p.join(" · ") + ", heures de Paris."; });
 }
 function drawCharts() {
-  M.ventRedraw();
+  M.ventRedraw(); M.radarRedraw();
   if (!D || !D.c || !$("tc1")) return;
   const {c, h, pm, nowIdx} = D, ms = Object.keys(pm.m);
   const tc = h.map((_, i) => ms.map(k => pm.m[k].t[i]));
