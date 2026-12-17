@@ -20,7 +20,7 @@ nav.tabs a[aria-current=page]{background:#fff;color:var(--ink)}
 .muted{color:var(--mut)}
 .warn{color:#b07000;font-weight:600}
 button,input{font:inherit}
-input[type=search],input[type=email]{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#f6f9fb;color:var(--ink)}
+input[type=search],input[type=email],input[type=password]{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#f6f9fb;color:var(--ink)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row.nowrap{flex-wrap:nowrap}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 4px;-webkit-overflow-scrolling:touch}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
