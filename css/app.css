@@ -54,7 +54,7 @@ svg.ch text{font-size:11px;fill:var(--mut)}svg.ch .lab{font-size:11px;font-weigh
 .tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-size:12px;color:var(--mut);font-weight:400;text-align:left}
 .tbl td,.tbl th{padding:6px 4px;border-top:1px solid var(--line)}.tbl td:not(:first-child),.tbl th:not(:first-child){text-align:right}
 .bar{height:10px;border-radius:5px;background:var(--line)}.bar i{display:block;height:10px;border-radius:5px}
-footer{color:#eaf6f6;font-size:12px;margin:16px 4px}footer a{color:#fff}
+footer{color:#5b6b78;font-size:12px;margin:16px 4px;padding:10px 12px;background:rgba(255,255,255,.85);border-radius:12px}footer a{color:#0b5d63}
 /* --- en-tête du bulletin (fond de ciel, cartes en verre) --- */
 .hero{border-radius:22px;padding:16px 14px 6px;margin:0 0 12px;color:#fff;box-shadow:0 6px 24px rgba(5,40,60,.2)}
 .hero a{color:#fff}
