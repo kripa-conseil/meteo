@@ -142,6 +142,7 @@ function render() {
     <p class="note">Valeurs médianes des modèles ; probabilité de pluie = part des 122 scénarios d'ensemble qui mouillent. Ciel : dégagé &lt; 10 % couvert, quelques nuages &lt; 1/3, éclaircies ≈ 1/2, très nuageux &gt; 2/3, couvert = jamais de soleil. « Incertain » : les modèles décrivent 4 ciels différents ou plus.</p>`);
   /* carte du vent animée (js/vent.js) */
   o += M.ventCard();
+  o += M.windyCard();
   /* montagne */
   o += montagne(day);
   /* mer */
@@ -172,6 +173,7 @@ function render() {
   D.c = c; D.h = h; D.pm = pm; D.nowIdx = nowIdx;
   drawCharts();
   M.ventInit(day, D.S.place);
+  M.windyInit(D.S.place);
 }
 /* textes rédigés chaque matin par Claude (chiffrés dans le dépôt) : remplacent les textes automatiques */
 async function fillTextes(day) {
