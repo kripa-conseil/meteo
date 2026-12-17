@@ -4,7 +4,7 @@ const {$, esc, store, r0, ymd} = M;
 M.tabs = M.tabs || {};
 const S = M.S = {place: store.get("meteo.place", M.PERPIGNAN), date: ymd(new Date()), tab: "aujourdhui", stamp: 0};
 let favs = store.get("meteo.favs", null) || M.DEFAULT_FAVS.slice();
-const TABS = [["aujourdhui", "Aujourd'hui"], ["comparer", "Comparer"], ["montagne", "Montagne"], ["formation", "Formation"]];
+const TABS = [["aujourdhui", "Aujourd'hui"], ["comparer", "Comparer"], ["montagne", "Montagne"], ["expert", "Expert"], ["formation", "Formation"]];
 
 /* ---------- onglets (adresse #aujourdhui, #comparer…) ---------- */
 function route() {

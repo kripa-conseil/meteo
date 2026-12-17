@@ -133,3 +133,13 @@ html{scroll-padding-top:70px}
 .wmz button{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.92);font-size:20px;line-height:1;color:#123;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer}
 .wmload{position:absolute;left:8px;top:8px;z-index:3;background:rgba(255,255,255,.92);border-radius:10px;padding:3px 8px;font-size:12px;color:#123}
 .wml{z-index:2}
+/* onglet Expert */
+.skw svg{display:block;width:100%;font-size:11px;fill:#5b6b78}
+.xrow{display:flex;align-items:center;gap:10px;margin:4px 0}.xrow input{flex:1}.xrow b{min-width:90px;text-align:right;font-size:14px}
+.xidx{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.xidx div{background:#f3f7fa;border-radius:12px;padding:8px 10px}.xidx span{display:block;font-size:12px;color:var(--mut)}.xidx b{display:block;font-size:18px}.xidx small{color:var(--mut);font-size:11px}
+details.how{margin-top:8px;background:#f6f9fb;border-radius:12px;padding:8px 12px}details.how summary{cursor:pointer;font-weight:600}details.how p{font-size:14px;margin:6px 0}
+.xscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.xtab table{border-collapse:collapse;font-size:13px;white-space:nowrap}.xtab th,.xtab td{padding:4px 7px;text-align:right;border-bottom:1px solid #eef2f5}.xtab th:first-child,.xtab td:first-child{text-align:left}
+.xsyn{margin:4px 0}.xsyn small{display:block;color:var(--mut)}
+.syn{position:relative;overflow:hidden;border-radius:14px;background:#dfe6ea;height:300px;margin:6px 0;display:flex;align-items:center;justify-content:center}
+.syn .wmt img{position:absolute;max-width:none}.syn canvas{position:absolute;left:0;top:0}.syn .btn{position:relative;z-index:2}
