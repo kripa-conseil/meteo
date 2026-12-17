@@ -186,7 +186,8 @@ let favs=store.get("meteo.favs",null)||DEFAULTS.slice();
 /* ---------- réseau ---------- */
 async function getJSON(url,key,ttlMin){
  if(key){const c=store.get(key,null);if(c&&Date.now()-c.t<ttlMin*60000)return c.d}
- const r=await fetch(url);
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);let r;
+ try{r=await fetch(url,{signal:ac.signal})}catch(e){throw new Error(e.name==="AbortError"?"Open-Meteo ne répond pas (20 s). Vérifie ta connexion.":"Open-Meteo injoignable ("+e.message+").")}finally{clearTimeout(tm)}
  if(r.status===429)throw new Error("Quota Open-Meteo atteint pour aujourd'hui sur ta connexion. Réessaie plus tard ou sur un autre réseau.");
  if(!r.ok)throw new Error("Open-Meteo a répondu "+r.status+".");
  const d=await r.json();
@@ -422,6 +423,8 @@ function updMail(){
 $("send").addEventListener("click",e=>{if(!$("mail").value.trim()){e.preventDefault();$("mail").focus()}});
 
 /* ---------- démarrage ---------- */
+addEventListener("error",e=>{$("status").innerHTML='<span class="err">Erreur de la page : '+esc(e.message||"inconnue")+"</span>"});
+addEventListener("unhandledrejection",e=>{$("status").innerHTML='<span class="err">Erreur : '+esc(e.reason&&e.reason.message||e.reason)+"</span>"});
 S.date=ymd(new Date());
 renderDays();renderFavs();load();loadRuns();
 let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S.fc||S.ens)renderAll()},120)});ro.observe(document.querySelector("main"));
