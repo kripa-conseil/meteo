@@ -128,3 +128,8 @@ html{scroll-padding-top:70px}
 .wmbar,.wmleg{max-width:640px;margin-left:auto;margin-right:auto}.wmbar{display:flex;align-items:center;gap:10px}.wmbar input{flex:1}.wmbar b{min-width:40px;text-align:right}
 .wmleg{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--mut);margin:6px auto}.wmleg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:2px;vertical-align:middle}
 .wmlab.rt{transform:translate(calc(-100% + 4px),-4px);text-align:right}.wmlab.rt b{margin:0 10px 0 0}
+.wm{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.wm:active{cursor:grabbing}
+.wmz{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;z-index:3}
+.wmz button{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.92);font-size:20px;line-height:1;color:#123;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer}
+.wmload{position:absolute;left:8px;top:8px;z-index:3;background:rgba(255,255,255,.92);border-radius:10px;padding:3px 8px;font-size:12px;color:#123}
+.wml{z-index:2}
