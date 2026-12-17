@@ -99,8 +99,8 @@ function render() {
     ${alerts.length ? alerts.map(a => `<div class="al"><i class="sq" style="background:${{jaune: "#f7d23e", orange: "#f28c28", rouge: "#e5372b"}[a.niveau]}"></i><div><b>${esc(a.titre)}</b> · ${esc(a.detail)}<div class="gs">${esc(a.modeles)} · ${esc(a.confiance)}</div></div></div>`).join("") : '<p class="gl">Rien à signaler.</p>'}
     <div class="gs">Mes alertes ne remplacent pas la vigilance officielle. Seuils provisoires, à calibrer ensemble.</div></div>`;
   /* résumé + confiance */
-  o += `<div class="glass"><p class="sum">${esc(autoResume(c, h))}</p>
-    <p class="gs"><span class="conf ${conf.niveau[0]}">Confiance ${esc(conf.niveau)}</span> ${esc(conf.raison)}</p></div>`;
+  o += `<div class="glass"><p class="sum" id="tSum">${esc(autoResume(c, h))}</p>
+    <p class="gs" id="tConf"><span class="conf ${conf.niveau[0]}">Confiance ${esc(conf.niveau)}</span> ${esc(conf.raison)}</p><p class="gs" id="tFor"></p></div>`;
   /* bandeau toutes les 2 h */
   o += `<div class="glass strip">` + h.map((hh, i) => i % 2 ? "" : `<div><div class="gs">${hh} h</div>${icon(c.ciel[i][0], 30)}<b>${r0(c.t[i])}°</b>
     <div class="sw2">${arrow(c.dir[i], 12, "#fff")}${r0(c.w[i])}</div>${pill(c.g[i])}</div>`).join("") + `</div>
@@ -120,6 +120,7 @@ function render() {
       ["Durée", sun.duree != null ? M.hm(sun.duree) + (sun.delta != null ? ` (${M.sg(sun.delta)} min)` : "") : "—"]].map(([k, v]) => `<div><div class="gs">${k}</div><b>${v}</b></div>`).join("")}</div>
     <div class="gs">Heures dorées : ${M.hm(sun.doree[0][0])} – ${M.hm(sun.doree[0][1])} et ${M.hm(sun.doree[1][0])} – ${M.hm(sun.doree[1][1])}. Soleil à ${r0(sun.hauteur)}° à midi. Calcul local, sans le relief.</div></div>`;
   o += `</div>`; // fin hero
+  o += `<div id="tSecret"></div>`;
 
   /* radar : liens (les images Meteociel ne peuvent pas être republiées) */
   o += card("Radar et orages", "g_pluie", `<p>Images en direct chez Meteociel (usage personnel, non republiables ici) :</p>
@@ -147,28 +148,45 @@ function render() {
   o += mer(day);
   /* fenêtres */
   const band = (lab, arr) => `<div class="win"><span>${lab}</span><div>${arr.map(x => `<i style="background:${{ok: OK, mid: MID, bad: BAD, nuit: NIGHT}[x]}"></i>`).join("")}</div></div>`;
-  o += card("Fenêtres favorables", "g_velo", band("Vélo", velo) + band("Marche", marche) + `<div class="win ax"><span></span><div>${h.map(hh => `<em>${hh % 3 ? "" : hh}</em>`).join("")}</div></div>
+  o += card("Fenêtres favorables", "g_velo", `<p id="tSeance" hidden></p>` + band("Vélo", velo) + band("Marche", marche) + `<div class="win ax"><span></span><div>${h.map(hh => `<em>${hh % 3 ? "" : hh}</em>`).join("")}</div></div>
     <p class="note"><span style="color:${OK}">●</span> favorable · <span style="color:${MID}">●</span> exposé · <span style="color:${BAD}">●</span> défavorable · <span style="color:${NIGHT}">●</span> nuit. Seuils provisoires vélo : rafales &lt; ${M.VELO.raf_ok} km/h, sec, ressenti ≥ 0 °C ; marche : rafales &lt; ${M.MARCHE.raf_ok} km/h, sec.</p>`);
   /* le pourquoi : rédigé chaque matin par Claude */
-  o += card("Le pourquoi", null, `<p class="muted">L'explication de la situation et la notion du jour sont rédigées chaque matin dans l'e-mail de 6 h 30. Elles arriveront ici dès que tu auras choisi comment les transmettre.</p>
+  o += card("Le pourquoi", null, `<div id="tWhy"></div><p class="muted" id="tWhyNo">L'explication de la situation et la notion du jour sont rédigées chaque matin dans l'e-mail de 6 h 30. Elles s'affichent ici dès que la clé des textes est créée et déverrouillée sur cet appareil (encadré plus haut).</p>
     <p class="note">Indice pour lire toi-même : pression au niveau de la mer ${r0(c.pmsl[0])} hPa à ${h[0]} h, ${r0(c.pmsl[n - 1])} hPa à ${h[n - 1]} h (${M.sg(Math.round((c.pmsl[n - 1] - c.pmsl[0]) || 0))} hPa). Une baisse de plus de 3 hPa en 3 h annonce souvent une dégradation.</p>`);
   /* écart entre modèles */
   const rows = ms.map(k => { const m = M.MODELS.find(x => x.k === k), mm = pm.m[k];
     return `<tr><td>${M.dot(m.c)}${k}</td><td>${r1(mx(mm.t))}°</td><td>${pill(mx(mm.g))} km/h</td><td>${r1(sum(mm.p))} mm</td></tr>`; }).join("");
   o += card("Écart entre les modèles", "g_temp", `<table class="tbl"><tr><th>Modèle</th><th>T. max</th><th>Rafale max</th><th>Pluie</th></tr>${rows}</table>
-    <p class="note" id="tRuns"></p><h3>Ce qui pourrait changer</h3>${autoChanger(pm).map(x => `<p>· ${esc(x)}</p>`).join("")}
+    <p class="note" id="tRuns"></p><h3>Ce qui pourrait changer</h3><div id="tChg">${autoChanger(pm).map(x => `<p>· ${esc(x)}</p>`).join("")}</div>
     <p class="note">Le détail heure par heure de chaque modèle est dans l'onglet <a href="#comparer">Comparer</a>.</p>`);
   /* encarts */
   o += `<div class="duo">` + [[D.iP, "Perpignan"], [D.iSN, "Saint-Nazaire"]].map(([i, nom]) => encart(locs[i], nom, day)).join("") + `</div>`;
   /* bilan */
   o += bilan();
   /* notion */
-  o += card("La notion du jour", "g_soleil", `<p class="muted">Rédigée chaque matin dans l'e-mail. Les notions déjà vues, les schémas et les quiz sont dans l'onglet <a href="#formation">Formation</a>.</p>`);
+  o += card("La notion du jour", "g_soleil", `<div id="tNotion"></div><p class="muted" id="tNotNo">Rédigée chaque matin dans l'e-mail. Les notions déjà vues, les schémas et les quiz sont dans l'onglet <a href="#formation">Formation</a>.</p>`);
   o += `<p class="foot">Sources : Open-Meteo (Météo-France AROME/ARPEGE, DWD ICON, ECMWF IFS, NOAA GFS ; ensembles ICON-EPS, ECMWF-ENS, GEFS ; mer : modèles marins Open-Meteo). Établi : tous les modèles d'accord. Probable : la médiane. Hypothèse : signalée comme telle.</p>`;
   out.innerHTML = o;
   runsLine();
+  fillTextes(day);
   D.c = c; D.h = h; D.pm = pm; D.nowIdx = nowIdx;
   drawCharts();
+}
+/* textes rédigés chaque matin par Claude (chiffrés dans le dépôt) : remplacent les textes automatiques */
+async function fillTextes(day) {
+  const T = await M.textes(day), host = $("tSecret"); if (!host) return;
+  M.secretCard(host, () => fillTextes(day));
+  if (!T) return;
+  const set = (id, txt) => { const e = $(id); if (e && txt) { e.textContent = txt; e.hidden = false; } };
+  set("tSum", T.resume);
+  if (T.confiance && T.confiance.niveau) { const n = T.confiance.niveau; $("tConf").innerHTML = `<span class="conf ${esc(n[0])}">Confiance ${esc(n)}</span> ${esc(T.confiance.raison || "")}`; }
+  if (T.lieu && !M.isNear({lat: T.lieu.lat, lon: T.lieu.lon}, D.S.place, 9)) set("tFor", "Textes rédigés ce matin pour " + T.lieu.nom + " : les chiffres, eux, sont ceux de " + D.S.place.n + ".");
+  set("tSeance", T.seance);
+  set("tMont", T.montagne && (T.montagne.commentaire || T.montagne));
+  set("tMer", T.mer && (T.mer.commentaire || T.mer));
+  if (T.pourquoi) { $("tWhy").innerHTML = T.pourquoi.map(x => `<p>${esc(x)}</p>`).join(""); $("tWhyNo").hidden = true; }
+  if (T.changer) $("tChg").innerHTML = T.changer.map(x => `<p>· ${esc(x)}</p>`).join("");
+  if (T.notion && T.notion.titre) { $("tNotion").innerHTML = M.notionHTML(T.notion); $("tNotNo").hidden = true; }
 }
 function card(title, ic, body) { return `<div class="card"><h2>${ic ? icon(ic, 22) + " " : ""}${esc(title)}</h2>${body}</div>`; }
 function runsLine() {
@@ -266,7 +284,7 @@ function montagne(day) {
   prof += `<path d="M0,${Y(0)}` + pk.map(p => `L${X(p.lon) - 40},${Y(p.alt * .45)}L${X(p.lon)},${Y(p.alt)}L${X(p.lon) + 40},${Y(p.alt * .45)}`).join("") + `L${W},${Y(0)}Z" fill="#8a9aa9" opacity=".55"/>`;
   pk.forEach(p => prof += `<text x="${X(p.lon)}" y="${Y(p.alt) - 6}" text-anchor="middle" class="lab2">${esc(p.n.replace("Pic du ", "").replace("Pic ", ""))} ${r0(p.alt)} m</text>`);
   prof += `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#c8d2db"/></svg>`;
-  return card("Montagne et neige", "neige_g", `<p><b>${esc(com)}</b></p><div class="grid4">${order.map(m => sm.find(p => p.massif === m)).filter(Boolean).map(tile).join("")}</div>${prof}
+  return card("Montagne et neige", "neige_g", `<p><b id="tMont">${esc(com)}</b></p><div class="grid4">${order.map(m => sm.find(p => p.massif === m)).filter(Boolean).map(tile).join("")}</div>${prof}
     <p class="note">Températures ramenées à l'altitude exacte du sommet. Vent en km/h, pastille = rafales. Neige fraîche : cumul prévu ${H0} h – ${H1} h. Point 0 °C : altitude où l'air passe sous 0 °C au-dessus du massif ; sous le sommet = gel au sommet. Le détail sur 3 jours sera dans l'onglet Montagne.</p>`);
 }
 
@@ -293,7 +311,7 @@ function mer(day) {
       <tr><td>Vagues</td><td>${r1(vmax)} m · ${r0(imx != null ? mh.wave_period[imx] : null)} s<small>mer ${etat(vmax ?? 0)}</small></td></tr>
       ${air ? `<tr><td>Vent</td><td>${arrow(air.dir, 12)} ${DIR(air.dir)} ${r0(air.vent)} ${pill(air.raf)}</td></tr>` : ""}</table></div>`;
   }).join("");
-  return card("Mer", "g_pluie", `<div class="grid3">${tiles}</div><p class="note">Eau : température de surface au large immédiat (le bord peut différer de 1 à 2 °C). Vagues : hauteur significative et période ; état de la mer selon l'échelle de Douglas. Marées : modèle Open-Meteo au pas de 15 min, hauteurs par rapport au niveau moyen, précision limitée près des côtes.</p>`);
+  return card("Mer", "g_pluie", `<p><b id="tMer"></b></p><div class="grid3">${tiles}</div><p class="note">Eau : température de surface au large immédiat (le bord peut différer de 1 à 2 °C). Vagues : hauteur significative et période ; état de la mer selon l'échelle de Douglas. Marées : modèle Open-Meteo au pas de 15 min, hauteurs par rapport au niveau moyen, précision limitée près des côtes.</p>`);
 }
 
 /* ---------- encarts ---------- */

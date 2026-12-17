@@ -111,3 +111,6 @@ footer{color:#eaf6f6;font-size:12px;margin:16px 4px}footer a{color:#fff}
 .lesson{border-top:1px solid var(--line);padding:10px 0}
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+.todo{border-radius:14px;padding:12px 14px;background:#fff6e5;margin:8px 0}
+.qa{display:flex;flex-direction:column;gap:8px;margin:8px 0}.qa .btn{justify-content:flex-start;white-space:normal;text-align:left}
+html{scroll-padding-top:70px}
