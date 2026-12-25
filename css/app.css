@@ -58,9 +58,9 @@ footer{color:#5b6b78;font-size:12px;margin:16px 4px;padding:10px 12px;background
 /* --- en-tête du bulletin (fond de ciel, cartes en verre) --- */
 .hero{border-radius:22px;padding:16px 14px 6px;margin:0 0 12px;color:#fff;box-shadow:0 6px 24px rgba(5,40,60,.2)}
 .hero a{color:#fff}
-.hero-row{display:flex;justify-content:space-between;gap:10px}
+.hero-row{display:flex;justify-content:space-between;gap:10px}.hero-row>:first-child{min-width:0}
 .hk{font-size:13px;opacity:.88}.hn{font-size:32px;font-weight:700;line-height:1.05;margin:4px 0 6px}.hl{font-size:15px}
-.hr{text-align:right}.hbig{font-size:56px;font-weight:200;line-height:.95}
+.hr{text-align:right;flex:none}.hbig{font-size:56px;font-weight:200;line-height:.95}
 .glass{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.38);border-radius:18px;padding:12px 14px;margin:12px 0 0}
 .glass.alerts{border-width:1.5px}
 .gk{font-size:12px;opacity:.9;display:flex;align-items:center;gap:6px;margin-bottom:4px}.gk.sep{border-top:1px solid rgba(255,255,255,.25);padding-top:8px;margin-top:6px}

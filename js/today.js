@@ -6,27 +6,30 @@ const H0 = 6, H1 = 22;
 const VARS = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,snowfall,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,freezing_level_height";
 const VARS_SOMMETS = "temperature_2m,precipitation,snowfall,snow_depth,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,freezing_level_height";
 const MODELS = () => M.MODELS.map(m => m.id).join(",");
-const OK = "#2e9e6a", MID = "#f0b13a", BAD = "#d9473b", NIGHT = "#c9ced3";
+const OK = "#2e9e6a", MID = "#f0b13a", BAD = "#d9473b", EAU = "#4f9be8", NIGHT = "#c9ced3";
 let D = null;  // dernières données, pour redessiner sans recharger
 
+const rainMax = m => Math.max(0, ...Object.values(m).map(o => sum((o.p || []).map(x => Math.max(x || 0, 0)))));
 /* ---------- résumé d'une journée (médiane), pour encarts, tendances, spots ---------- */
 function daySum(pm) {
   const n = pm.hrs.length; if (!n || !Object.keys(pm.m).length) return null;
   const t = M.cons(pm, "t"), g = M.cons(pm, "g"), w = M.cons(pm, "w"), p = M.cons(pm, "p"), dirs = M.consDir(pm);
   const nb = M.cons(pm, "nb"), nm = M.cons(pm, "nm"), nh = M.cons(pm, "nh"), ne = M.cons(pm, "neige");
   const codes = pm.hrs.map((_, i) => M.mode(Object.values(pm.m).map(o => o.code ? o.code[i] : null)));
-  const wet = p.map((v, i) => [v || 0, i]).filter(x => x[0] >= .2), noon = Math.max(0, pm.hrs.indexOf(13));
+  const wet = p.map((v, i) => [v || 0, i]).filter(x => x[0] >= .1), noon = Math.max(0, pm.hrs.indexOf(13));
   const i0 = wet.length ? wet.sort((a, b) => b[0] - a[0])[0][1] : noon;
-  const [ic, lab] = M.sky(nb[i0], nm[i0], nh[i0], p[i0], codes[i0], true, ne[i0]);
+  const sig = pm.hrs.map((_, i) => M.wet(pm.m, i));
+  const [ic, lab] = M.wetSky(M.sky(nb[i0], nm[i0], nh[i0], p[i0], codes[i0], true, ne[i0]), sig[i0]);
   const gm = mx(g), im = g.indexOf(gm);
-  return {tmin: mn(t), tmax: mx(t), raf: gm, vent: mx(w), dir: dirs[im], pluie: sum(p), ciel: ic, label: lab};
+  return {eau: M.wetShort(sig), eauPhrase: M.wetPhrase(sig, pm.hrs), pluieMax: rainMax(pm.m), tmin: mn(t), tmax: mx(t), raf: gm, vent: mx(w), dir: dirs[im], pluie: sum(p), ciel: ic, label: lab};
 }
 function shortLabel(s) {
   const b = [];
   if (s.pluie >= .5) b.push(s.pluie >= 1 ? "pluie " + r0(s.pluie) + " mm" : "quelques gouttes");
+  else if (s.eau) b.push(s.eau);
   if (s.raf >= 50) b.push("vent " + DIR(s.dir) + " " + r0(s.raf));
   if (!b.length) b.push(s.label.split(",")[0]);
-  const t = b.join(", ").slice(0, 28); return t[0].toUpperCase() + t.slice(1);
+  const t = b.join(", ").slice(0, 44); return t[0].toUpperCase() + t.slice(1);
 }
 
 /* ---------- chargement ---------- */
@@ -74,15 +77,22 @@ function render() {
   c.ciel = h.map((hh, i) => M.sky(c.nb[i], c.nm[i], c.nh[i], c.p[i], codes[i], isDay(hh), c.ne[i]));
   c.cielAcc = h.map((_, i) => new Set(ms.map(k => { const o = pm.m[k]; return M.sky(o.nb && o.nb[i], o.nm && o.nm[i], o.nh && o.nh[i], o.p && o.p[i], o.code && o.code[i], true, o.neige && o.neige[i])[0]; })).size);
   c.proba = D.ens ? (() => { const eh = D.ens.hourly, cols = Object.keys(eh).filter(k => k.startsWith("precipitation"));
-    return h.map(hh => { const i = eh.time.findIndex(t => +t.slice(11, 13) === hh); if (i < 0) return null; const v = cols.map(k => eh[k][i]).filter(x => x != null); return v.length ? Math.round(100 * v.filter(x => x >= .2).length / v.length) : null; }); })() : h.map(() => null);
+    return h.map(hh => { const i = eh.time.findIndex(t => +t.slice(11, 13) === hh); if (i < 0) return null; const v = cols.map(k => eh[k][i]).filter(x => x != null); return v.length ? Math.round(100 * v.filter(x => x >= .1).length / v.length) : null; }); })() : h.map(() => null);
+  c.sig = h.map((_, i) => M.wet(pm.m, i, c.proba[i]));
+  c.pMax = h.map((_, i) => Math.max(0, ...ms.map(k => pm.m[k].p && pm.m[k].p[i] || 0)));
+  c.ciel = c.ciel.map((x, i) => M.wetSky(x, c.sig[i]));
   const tmin = mn(c.t), tmax = mx(c.t), rmin = mn(c.ress), hmin = h[c.t.indexOf(tmin)], hmax = h[c.t.indexOf(tmax)];
   const gmax = mx(c.g), imax = c.g.indexOf(gmax), i13 = Math.max(0, h.indexOf(13)), noon = c.ciel[i13];
-  const conf = confiance(pm), alerts = estimateAlerts(pm, c, h);
-  const velo = h.map((hh, i) => sun.lever != null && hh >= sun.lever - .5 && hh <= sun.coucher - 1 ? M.grade(c.g[i], c.p[i], c.ress[i], M.VELO) : "nuit");
-  const marche = h.map((hh, i) => M.grade(c.g[i], c.p[i], c.ress[i], M.MARCHE));
-  const wins = []; let st = null;
-  for (let i = 0; i <= n; i++) { const good = i < n && velo[i] === "ok"; if (good && st == null) st = h[i]; if (!good && st != null) { wins.push(`${st}–${h[i - 1] + 1} h`); st = null; } }
-  const bestV = wins.slice(0, 2).join(" · ") || "aucune";
+  const conf = confiance(pm, c.sig), alerts = estimateAlerts(pm, c, h);
+  const eau = (g, i) => g === "ok" && c.sig[i] ? "eau" : g;  /* vent et froid corrects, mais pluie ou bruine possible */
+  const velo = h.map((hh, i) => sun.lever != null && hh >= sun.lever - .5 && hh <= sun.coucher - 1 ? eau(M.grade(c.g[i], c.p[i], c.ress[i], M.VELO), i) : "nuit");
+  const marche = h.map((hh, i) => eau(M.grade(c.g[i], c.p[i], c.ress[i], M.MARCHE), i));
+  const windows = kind => { const wins = []; let st = null;
+    for (let i = 0; i <= n; i++) { const good = i < n && velo[i] === kind; if (good && st == null) st = h[i]; if (!good && st != null) { wins.push(`${st}–${h[i - 1] + 1} h`); st = null; } }
+    return wins.slice(0, 2).join(" · "); };
+  const winSec = windows("ok"), winEau = windows("eau"), bestV = winSec || winEau || "aucune";
+  const sousV = winSec ? "sans pluie ni bruine annoncée, vent et ressenti dans les seuils" + (winEau ? `<br>+ ${winEau} si tu acceptes un risque d'eau` : "")
+    : winEau ? "vent et ressenti corrects, mais <b>risque d'eau</b> : pas de créneau sec garanti" : "de jour, vent et ressenti dans les seuils";
   const sk = M.SKY_COLORS[noon[0].replace("_n", "")] || M.SKY_COLORS.clair;
   const now = new Date(), nowIdx = day === M.ymd(now) ? h.indexOf(now.getHours()) : -1;
   let o = "";
@@ -90,7 +100,7 @@ function render() {
   /* --- en-tête : ciel du jour --- */
   o += `<div class="hero" style="background:linear-gradient(170deg,${sk[0]},${sk[1]} 60%,#139c96)">
     <div class="hero-row"><div><div class="hk">${esc(M.dayLabel(day))}</div><div class="hn">${esc(S.place.n)}</div>
-    <div class="hl">${esc(noon[1])}</div><div class="hk">min ${r0(tmin)}° · max ${r0(tmax)}° · ressenti ${r0(rmin)}°</div></div>
+    <div class="hl">${esc(c.sig[i13] ? noon[1].replace(/ \([^()]*\)$/, "") : noon[1])}</div><div class="hk">min ${r0(tmin)}° · max ${r0(tmax)}° · ressenti ${r0(rmin)}°</div></div>
     <div class="hr">${icon(noon[0], 64)}<div class="hbig">${r0(tmax)}°</div></div></div>`;
   /* alertes */
   const worst = Math.max(0, ...alerts.map(a => ({jaune: 1, orange: 2, rouge: 3})[a.niveau]));
@@ -101,6 +111,7 @@ function render() {
     <div class="gs">Mes alertes ne remplacent pas la vigilance officielle. Seuils provisoires, à calibrer ensemble.</div></div>`;
   /* résumé + confiance */
   o += `<div class="glass"><p class="sum" id="tSum">${esc(autoResume(c, h))}</p>
+    <p class="sum" id="tEau">${icon("g_pluie", 18)} ${esc(M.wetPhrase(c.sig, h))}</p>
     <p class="gs" id="tConf"><span class="conf ${conf.niveau[0]}">Confiance ${esc(conf.niveau)}</span> ${esc(conf.raison)}</p><p class="gs" id="tFor"></p></div>`;
   /* bandeau toutes les 2 h */
   o += `<div class="glass strip">` + h.map((hh, i) => i % 2 ? "" : `<div><div class="gs">${hh} h</div>${icon(c.ciel[i][0], 30)}<b>${r0(c.t[i])}°</b>
@@ -110,8 +121,8 @@ function render() {
   o += `<div class="gtiles">
     <div class="glass t"><div class="gk">${icon("g_temp", 20)} Températures</div><div class="tb">${r0(tmin)}° / ${r0(tmax)}°</div><div class="gs">min à ${hmin} h · max à ${hmax} h<br>ressenti ${r0(rmin)}° · humidité ${r0(mn(c.hum))}–${r0(mx(c.hum))} %</div></div>
     <div class="glass t"><div class="gk">${icon("g_vent", 20)} Vent</div><div class="tb">${DIR(c.dir[imax])} ${r0(mx(c.w))}</div><div class="gs">km/h, rafales ${pill(gmax)} vers ${h[imax]} h</div></div>
-    <div class="glass t"><div class="gk">${icon("g_pluie", 20)} Pluie</div><div class="tb">${r1(sum(c.p))} mm</div><div class="gs">cumul ${H0} h – ${H1} h${mx(c.proba) != null ? " · proba max " + mx(c.proba) + " %" : ""}</div></div>
-    <div class="glass t"><div class="gk">${icon("g_velo", 20)} Fenêtre vélo</div><div class="tb" style="font-size:${bestV.length < 9 ? 28 : 20}px">${esc(bestV)}</div><div class="gs">de jour, vent et ressenti dans les seuils</div></div></div>`;
+    <div class="glass t"><div class="gk">${icon("g_pluie", 20)} Pluie</div><div class="tb">${M.mm(sum(c.p), rainMax(pm.m))}</div><div class="gs">cumul ${H0} h – ${H1} h<br>${esc(M.wetShort(c.sig) || "aucun signal de pluie")}${mx(c.proba) != null ? " · proba max " + mx(c.proba) + " %" : ""}</div></div>
+    <div class="glass t"><div class="gk">${icon("g_velo", 20)} Fenêtre vélo</div><div class="tb" style="font-size:${bestV.length < 9 ? 28 : 20}px">${esc(bestV)}</div><div class="gs">${sousV}</div></div></div>`;
   /* soleil */
   const sc = []; for (let q = 0; q < 64; q++) { const t = 6 + q / 4 + .125;
     const col = sun.aube == null ? "#14203a" : t < sun.aube || t > sun.crepuscule ? "#14203a" : t < sun.lever || t > sun.coucher ? "#4a5fa0" : sun.doree.some(([a, b]) => a != null && b != null && a <= t && t <= b) ? "#ffc14d" : "rgba(255,255,255,.75)";
@@ -136,10 +147,10 @@ function render() {
   o += card("Heure par heure", "g_soleil", `<div class="hh">` + h.map((hh, i) => `<div class="hhr${i === nowIdx ? " now" : ""}">
     <div class="hhh"><span class="hb">${hh} h</span> ${esc(c.ciel[i][1])}${c.cielAcc[i] >= 4 ? ' · <span class="warn">incertain</span>' : ""}</div>
     <div class="hhg">${icon(c.ciel[i][0], 40)}<div><b class="big">${r0(c.t[i])}°</b><span>${r0(c.ress[i])}° ress.</span></div>
-    <div><b>${r1(c.p[i])} mm</b><span>${c.proba[i] != null ? c.proba[i] + " %" : "–"}</span></div>
+    <div><b>${M.mm(c.p[i], c.pMax[i])}</b><span>${c.proba[i] != null ? c.proba[i] + " %" : "–"}</span></div>
     <div><b>${arrow(c.dir[i], 13)} ${DIR(c.dir[i])} ${r0(c.w[i])}</b><span style="color:${gcol(c.g[i])};font-weight:700">${r0(c.g[i])} km/h</span></div>
     <div><b>${c.neb[i]} %</b><span>nuages</span></div><div><b>${r0(c.hum[i])} %</b><span>humidité</span></div></div></div>`).join("") + `</div>
-    <p class="note">Valeurs médianes des modèles ; probabilité de pluie = part des 122 scénarios d'ensemble qui mouillent. Ciel : dégagé &lt; 10 % couvert, quelques nuages &lt; 1/3, éclaircies ≈ 1/2, très nuageux &gt; 2/3, couvert = jamais de soleil. « Incertain » : les modèles décrivent 4 ciels différents ou plus.</p>`);
+    <p class="note">Valeurs médianes des modèles ; probabilité de pluie = part des 122 scénarios d'ensemble à 0,1 mm/h ou plus. « 0–0,3 mm » : la médiane est sèche mais un modèle au moins mouille. « Bruine possible » est signalée même à 0 mm si l'air est saturé sous un ciel bas. Ciel : dégagé &lt; 10 % couvert, quelques nuages &lt; 1/3, éclaircies ≈ 1/2, très nuageux &gt; 2/3, couvert = jamais de soleil. « Incertain » : les modèles décrivent 4 ciels différents ou plus.</p>`);
   /* carte du vent animée (js/vent.js) */
   o += M.ventCard();
   o += M.windyCard();
@@ -148,15 +159,15 @@ function render() {
   /* mer */
   o += mer(day);
   /* fenêtres */
-  const band = (lab, arr) => `<div class="win"><span>${lab}</span><div>${arr.map(x => `<i style="background:${{ok: OK, mid: MID, bad: BAD, nuit: NIGHT}[x]}"></i>`).join("")}</div></div>`;
+  const band = (lab, arr) => `<div class="win"><span>${lab}</span><div>${arr.map(x => `<i style="background:${{ok: OK, eau: EAU, mid: MID, bad: BAD, nuit: NIGHT}[x]}"></i>`).join("")}</div></div>`;
   o += card("Fenêtres favorables", "g_velo", `<p id="tSeance" hidden></p>` + band("Vélo", velo) + band("Marche", marche) + `<div class="win ax"><span></span><div>${h.map(hh => `<em>${hh % 3 ? "" : hh}</em>`).join("")}</div></div>
-    <p class="note"><span style="color:${OK}">●</span> favorable · <span style="color:${MID}">●</span> exposé · <span style="color:${BAD}">●</span> défavorable · <span style="color:${NIGHT}">●</span> nuit. Seuils provisoires vélo : rafales &lt; ${M.VELO.raf_ok} km/h, sec, ressenti ≥ 0 °C ; marche : rafales &lt; ${M.MARCHE.raf_ok} km/h, sec.</p>`);
+    <p class="note"><span style="color:${OK}">●</span> favorable et sans pluie annoncée · <span style="color:${EAU}">●</span> favorable mais pluie ou bruine possible · <span style="color:${MID}">●</span> exposé · <span style="color:${BAD}">●</span> défavorable · <span style="color:${NIGHT}">●</span> nuit. Seuils provisoires vélo : rafales &lt; ${M.VELO.raf_ok} km/h, aucun signal de pluie, ressenti ≥ 0 °C ; marche : rafales &lt; ${M.MARCHE.raf_ok} km/h, aucun signal de pluie.</p>`);
   /* le pourquoi : rédigé chaque matin par Claude */
   o += card("Le pourquoi", null, `<div id="tWhy"></div><p class="muted" id="tWhyNo">L'explication de la situation et la notion du jour sont rédigées chaque matin dans l'e-mail de 6 h 30. Elles s'affichent ici dès que la clé des textes est créée et déverrouillée sur cet appareil (encadré plus haut).</p>
     <p class="note">Indice pour lire toi-même : pression au niveau de la mer ${r0(c.pmsl[0])} hPa à ${h[0]} h, ${r0(c.pmsl[n - 1])} hPa à ${h[n - 1]} h (${M.sg(Math.round((c.pmsl[n - 1] - c.pmsl[0]) || 0))} hPa). Une baisse de plus de 3 hPa en 3 h annonce souvent une dégradation.</p>`);
   /* écart entre modèles */
   const rows = ms.map(k => { const m = M.MODELS.find(x => x.k === k), mm = pm.m[k];
-    return `<tr><td>${M.dot(m.c)}${k}</td><td>${r1(mx(mm.t))}°</td><td>${pill(mx(mm.g))} km/h</td><td>${r1(sum(mm.p))} mm</td></tr>`; }).join("");
+    return `<tr><td>${M.dot(m.c)}${k}</td><td>${r1(mx(mm.t))}°</td><td>${pill(mx(mm.g))} km/h</td><td>${M.mm(sum(mm.p), sum(mm.p))}</td></tr>`; }).join("");
   o += card("Écart entre les modèles", "g_temp", `<table class="tbl"><tr><th>Modèle</th><th>T. max</th><th>Rafale max</th><th>Pluie</th></tr>${rows}</table>
     <p class="note" id="tRuns"></p><h3>Ce qui pourrait changer</h3><div id="tChg">${autoChanger(pm).map(x => `<p>· ${esc(x)}</p>`).join("")}</div>
     <p class="note">Le détail heure par heure de chaque modèle est dans l'onglet <a href="#comparer">Comparer</a>.</p>`);
@@ -218,14 +229,14 @@ function drawCharts() {
 
 /* ---------- confiance, alertes, textes automatiques (repris de fetch.py) ---------- */
 function stats(pm, k, agg) { const o = {}; for (const m in pm.m) if (pm.m[m][k]) o[m] = agg(pm.m[m][k]); return o; }
-function confiance(pm) {
+function confiance(pm, sig) {
   const raf = stats(pm, "g", mx), t = stats(pm, "t", mx), pl = stats(pm, "p", sum), ks = Object.keys(raf);
   const sr = Math.round(mx(Object.values(raf)) - mn(Object.values(raf))), stt = mx(Object.values(t)) - mn(Object.values(t));
   const wet = Object.keys(pl).filter(k => pl[k] >= 1), split = wet.length > 0 && wet.length < ks.length;
   const niveau = sr <= 15 && stt <= 2 && !split ? "élevée" : sr > 30 || stt > 4 || (split && [2, 3].includes(wet.length)) ? "faible" : "moyenne";
   const hi = ks.reduce((a, b) => raf[a] >= raf[b] ? a : b), lo = ks.reduce((a, b) => raf[a] <= raf[b] ? a : b);
   const bits = [`écart de ${sr} km/h sur les rafales (${hi} ${r0(raf[hi])}, ${lo} ${r0(raf[lo])})`, `${r0(stt)}° sur le maximum`];
-  bits.push(split ? `pluie prévue par ${wet.join(", ")} seulement` : wet.length ? "tous les modèles mouillent" : "accord sur le sec");
+  bits.push(split ? `pluie prévue par ${wet.join(", ")} seulement` : wet.length ? "tous les modèles mouillent" : M.wetShort(sig) ? "moins de 1 mm partout, mais " + M.wetShort(sig) : "accord sur un temps sec");
   const s = bits.join(" ; "); return {niveau, raison: s[0].toUpperCase() + s.slice(1) + "."};
 }
 function estimateAlerts(pm, c, h) {
@@ -247,13 +258,13 @@ function estimateAlerts(pm, c, h) {
   return out.sort((a, b) => ({jaune: 1, orange: 2, rouge: 3})[b.niveau] - ({jaune: 1, orange: 2, rouge: 3})[a.niveau]);
 }
 function autoResume(c, h) {
-  const tot = sum(c.p), rain = tot >= 1 ? `pluie ${r0(tot)} mm` : tot >= .2 ? "quelques gouttes" : "sec", g = mx(c.g), i = c.g.indexOf(g);
+  const tot = sum(c.p), rain = tot >= 1 ? `pluie ${r0(tot)} mm` : tot >= .2 ? "quelques gouttes" : M.wetShort(c.sig) || "sec", g = mx(c.g), i = c.g.indexOf(g);
   return `${r0(mn(c.t))} à ${r0(mx(c.t))} °C, ${rain}, vent de ${DIR(c.dir[i])} en rafales jusqu'à ${r0(g)} km/h vers ${h[i]} h.`;
 }
 function autoChanger(pm) {
   const raf = stats(pm, "g", mx), ks = Object.keys(raf), hi = ks.reduce((a, b) => raf[a] >= raf[b] ? a : b), lo = ks.reduce((a, b) => raf[a] <= raf[b] ? a : b);
   const o = [`Rafales : ${hi} est le plus fort (${r0(raf[hi])} km/h), ${lo} le plus faible (${r0(raf[lo])} km/h).`];
-  const pl = stats(pm, "p", sum); if (mx(Object.values(pl)) >= .5) o.push("Pluie : " + Object.entries(pl).map(([k, v]) => `${k} ${r1(v)} mm`).join(", ") + ".");
+  const pl = stats(pm, "p", sum); if (mx(Object.values(pl)) >= .05) o.push("Pluie : " + Object.entries(pl).map(([k, v]) => `${k} ${r1(v)} mm`).join(", ") + ".");
   return o;
 }
 
@@ -326,7 +337,7 @@ function encart(loc, nom, day) {
   const td = [1, 2, 3].map(k => { const d = M.addDays(day, k), x = daySum(M.perModel(loc, d, H0, H1)); if (!x) return "";
     return `<div class="td"><div class="kk">${esc(new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {weekday: "short"}))}</div>${icon(x.ciel, 34)}<b>${r0(x.tmin)}° / ${r0(x.tmax)}°</b><small>${esc(shortLabel(x))}</small></div>`; }).join("");
   return `<div class="card enc"><div class="row2"><div><h2>${esc(nom)}</h2><div class="tb2">${r0(s.tmin)}° / ${r0(s.tmax)}°</div></div>${icon(s.ciel, 52)}</div>
-    <p class="note">${esc(s.label)}</p><p>Vent ${DIR(s.dir)} ${r0(s.vent)}, rafales ${pill(s.raf)} km/h · pluie ${r1(s.pluie)} mm</p><div class="tds">${td}</div></div>`;
+    <p class="note">${esc(s.label.split(" (")[0])}. ${esc(s.eauPhrase)}</p><p>Vent ${DIR(s.dir)} ${r0(s.vent)}, rafales ${pill(s.raf)} km/h · pluie ${M.mm(s.pluie, s.pluieMax)}</p><div class="tds">${td}</div></div>`;
 }
 
 /* ---------- bilan de la veille ---------- */
