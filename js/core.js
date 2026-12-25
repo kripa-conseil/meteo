@@ -100,6 +100,59 @@ M.SKY_COLORS = {
   pluie: ["#25344a", "#3c5068"], averses: ["#2b4a6e", "#4b7099"], orage: ["#1e2433", "#3a4256"], neige: ["#5d7591", "#8aa1ba"],
   bruine: ["#3c4e63", "#5a7189"], verglas: ["#2a3a50", "#45607e"], pluie_neige: ["#46586e", "#6d8299"], averses_neige: ["#3d6188", "#6a8fb5"], grele: ["#1e2433", "#3a4256"]};
 
+/* ---------- la moindre pluie possible est dite : même règle que bulletin/pluie.py (modifier les deux ensemble) ----------
+   Une heure n'est sèche que si rien n'annonce d'eau : 1. un modèle au moins donne >= 0,01 mm ou un code de pluie ;
+   2. sinon, ciel bas (médiane nuages bas >= 70 %) et un modèle avec nuages bas >= 90 % et humidité >= 95 % (le crachin échappe aux cumuls) ;
+   3. sinon, au moins 5 % des scénarios d'ensemble à 0,1 mm/h ou plus. « probable » = médiane >= 0,1 mm/h. */
+const FORCE = ["bruine", "bruine verglaçante", "flocons", "averses", "pluie"], NEIGE = [71, 73, 75, 77, 85, 86], AVERSE = [80, 81, 82, 95, 96, 99];
+const DEJA = ["bruine", "pluie_faible", "pluie", "averses", "orage", "grele", "neige", "verglas", "pluie_neige", "averses_neige"];
+const plur = m => m === "averses" || m === "flocons" ? "s" : "", fort = a => a.reduce((x, y) => FORCE.indexOf(y) > FORCE.indexOf(x) ? y : x);
+M.wet = (mods, i, proba) => {
+  const at = (k, v) => mods[k][v] && mods[k][v][i] != null ? mods[k][v][i] : null;
+  const ks = Object.keys(mods).filter(k => at(k, "p") != null || at(k, "code") != null);  /* un modèle sans donnée à cette heure ne compte pas comme sec */
+  const p = k => Math.max(at(k, "p") || 0, 0), code = k => at(k, "code") || 0;
+  const qui = ks.filter(k => p(k) >= .01 || (code(k) >= 51 && code(k) <= 67) || NEIGE.includes(code(k)) || AVERSE.includes(code(k)));
+  const mt = M.med(ks.map(k => at(k, "t"))), gel = mt != null && mt <= 0, pmax = Math.max(0, ...ks.map(p));
+  if (qui.length) {
+    const ne = qui.filter(k => (at(k, "neige") || 0) > 0 || NEIGE.includes(code(k))).length;
+    const mot = ne * 2 > qui.length || (mt != null && mt <= -2) ? "flocons" : qui.some(k => AVERSE.includes(code(k))) ? "averses" : pmax < .3 ? (gel ? "bruine verglaçante" : "bruine") : "pluie";
+    return {niveau: M.med(ks.map(p)) >= .1 ? "probable" : "possible", mot, source: "modeles", qui, detail: `${qui.length} modèle${qui.length > 1 ? "s" : ""} sur ${ks.length}`};
+  }
+  const nb = M.med(ks.map(k => at(k, "nb"))), sat = ks.filter(k => (at(k, "nb") || 0) >= 90 && (at(k, "hum") || 0) >= 95);
+  if (nb != null && nb >= 70 && sat.length) return {niveau: "possible", mot: gel ? "bruine verglaçante" : "bruine", source: "sature", qui: sat, detail: "air saturé, ciel bas"};
+  if (proba != null && proba >= 5) return {niveau: "possible", mot: gel ? "flocons" : "pluie", source: "scenarios", qui: [], proba, detail: `${proba} % des scénarios`};
+  return null;
+};
+M.wetSky = (ciel, s) => {
+  if (!s || DEJA.includes(ciel[0].replace("_n", ""))) return ciel;
+  return [(ciel[0] === "couvert" || ciel[0] === "tres") && s.mot === "bruine" ? "bruine" : ciel[0], `${ciel[1]}, ${s.mot} ${s.niveau}${plur(s.mot)} (${s.detail})`];
+};
+M.wetPhrase = (sig, hrs) => {
+  const out = [], cov = new Set();
+  for (const niv of ["probable", "possible"]) { let run = [];
+    for (let i = 0; i < sig.length + 2; i++) { const s = sig[i];
+      if (s && s.niveau === niv && !cov.has(i)) run.push(i);
+      else if (run.length && i - run[run.length - 1] >= 2) { const a = run[0], b = run[run.length - 1];
+        out.push([niv, fort(run.map(j => sig[j].mot)), hrs[a], hrs[b] + 1]);
+        if (niv === "probable") for (let j = a; j <= b; j++) cov.add(j);
+        run = []; } } }
+  if (!out.length) return "Sec : aucun signal de pluie ni de bruine.";
+  const par = {}; out.sort((x, y) => x[2] - y[2]).forEach(([n, m, a, b]) => (par[`${m} ${n}${plur(m)}`] ||= []).push(`${a}–${b} h`));
+  const bits = Object.entries(par).map(([k, v]) => k + " " + (v.length > 1 ? v.slice(0, -1).join(", ") + " et " + v[v.length - 1] : v[0]));
+  const on = sig.filter(Boolean), qui = [...new Set(on.filter(s => s.source === "modeles").flatMap(s => s.qui))].sort(), why = [];
+  if (qui.length) why.push("vu par " + qui.join(", ") + (qui.length === 1 ? " seul" : ""));
+  if (on.some(s => s.source === "sature")) why.push("air saturé sous un ciel bas");
+  const pc = on.filter(s => s.source === "scenarios").map(s => s.proba); if (pc.length) why.push(`jusqu'à ${Math.max(...pc)} % des scénarios d'ensemble`);
+  const t = `${bits.join(" ; ")} (${why.join(" ; ")}).`; return t[0].toUpperCase() + t.slice(1);
+};
+M.wetShort = sig => {
+  const s = sig.filter(Boolean); if (!s.length) return null;
+  const niveau = s.some(x => x.niveau === "probable") ? "probable" : "possible", mot = fort(s.filter(x => x.niveau === niveau).map(x => x.mot));
+  return `${mot} ${niveau}${plur(mot)}`;
+};
+/* médiane si elle mouille, sinon l'étendue : un modèle isolé ne disparaît pas */
+M.mm = (md, hi) => { md = md || 0; hi = hi || 0; return md >= .05 ? M.r1(md) + " mm" : hi >= .05 ? `0–${M.r1(hi)} mm` : hi >= .01 ? "< 0,1 mm" : "0 mm"; };
+
 /* fenêtres favorables : seuils PROVISOIRES du bulletin */
 M.VELO = {raf_ok: 45, raf_mid: 65, pluie_ok: 0.2, pluie_mid: 1.0, ress_ok: 0};
 M.MARCHE = {raf_ok: 60, raf_mid: 80, pluie_ok: 0.2, pluie_mid: 1.0, ress_ok: -99};

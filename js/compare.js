@@ -56,7 +56,7 @@ function parseTrend(d) {
   const tc = Object.keys(h).filter(k => k.startsWith("temperature_2m")), pc = Object.keys(h).filter(k => k.startsWith("precipitation"));
   return days.map(day => { const idx = h.time.map((t, i) => t.startsWith(day) ? i : -1).filter(i => i >= 0); if (idx.length < 20) return null;
     const tmax = tc.map(c => mx(idx.map(i => h[c][i]))), tmin = tc.map(c => mn(idx.map(i => h[c][i]))), pl = pc.map(c => sum(idx.map(i => h[c][i])));
-    return {day, tmax: [q(tmax, .1), q(tmax, .5), q(tmax, .9)], tmin: [q(tmin, .1), q(tmin, .5), q(tmin, .9)], pluie: q(pl, .5), proba: Math.round(100 * pl.filter(x => x >= 1).length / pl.length)};
+    return {day, tmax: [q(tmax, .1), q(tmax, .5), q(tmax, .9)], tmin: [q(tmin, .1), q(tmin, .5), q(tmin, .9)], pluie: q(pl, .5), proba: Math.round(100 * pl.filter(x => x >= .1).length / pl.length)};
   }).filter(Boolean);
 }
 
@@ -108,9 +108,9 @@ function drawEns() {
   if (!e || !e.n) { $("ce").innerHTML = ""; $("cre").textContent = "Ensembles indisponibles pour ce jour."; $("eNote").textContent = ""; return; }
   const names = {icon: "ICON-EPS", ecmwf: "ECMWF-ENS", ncep: "GEFS"}, cols = e[eVar];
   $("eNote").textContent = `${e.n} scénarios (${[...e.src].map(x => names[x] || x).join(", ")}). La bande foncée contient la moitié des scénarios, la claire 8 sur 10.`;
-  if (eVar === "p") { const pp = cols.map(a => a.length ? a.filter(v => v >= .2).length / a.length * 100 : null);
+  if (eVar === "p") { const pp = cols.map(a => a.length ? a.filter(v => v >= .1).length / a.length * 100 : null);
     M.chart("ce", "cre", {hrs: e.hrs, min: 0, max: 100, nowIdx: nowIdx(), defIdx: defIdx(), bars: pp, barC: "#2f7fc1", series: [],
-      read: i => `<span class="h">${e.hrs[i]} h</span><span>${r0(pp[i])} % des scénarios avec pluie (≥ 0,2 mm/h)</span><span>médiane ${r1(med(cols[i]))} mm, 9 sur 10 sous ${r1(q(cols[i], .9))} mm</span>`}); return; }
+      read: i => `<span class="h">${e.hrs[i]} h</span><span>${r0(pp[i])} % des scénarios avec pluie (≥ 0,1 mm/h)</span><span>médiane ${r1(med(cols[i]))} mm, 9 sur 10 sous ${r1(q(cols[i], .9))} mm</span>`}); return; }
   const u = eVar === "t" ? "°C" : "km/h", f = eVar === "t" ? r1 : r0, P = p => cols.map(a => q(a, p));
   M.chart("ce", "cre", {hrs: e.hrs, min: eVar === "g" ? 0 : null, minSpan: eVar === "t" ? 6 : 30, nowIdx: nowIdx(), defIdx: defIdx(),
     bands: [{lo: P(.1), hi: P(.9), c: "#2f7fc1", op: .18}, {lo: P(.25), hi: P(.75), c: "#2f7fc1", op: .32}], series: [{c: "#0f1720", w: 2.6, v: P(.5)}],
@@ -122,8 +122,8 @@ function trend() {
   el.innerHTML = `<div class="trend">` + D.trend.map(d => `<div class="trow"><span class="tday">${esc(new Date(d.day + "T12:00:00").toLocaleDateString("fr-FR", {weekday: "short", day: "numeric"}))}</span>
     <div class="tbar"><i class="tmin" style="left:${X(d.tmin[0])};width:calc(${X(d.tmin[2])} - ${X(d.tmin[0])})"></i><i class="tmax" style="left:${X(d.tmax[0])};width:calc(${X(d.tmax[2])} - ${X(d.tmax[0])})"></i>
     <b style="left:${X(d.tmin[1])}"></b><b style="left:${X(d.tmax[1])}"></b></div>
-    <span class="tval">${r0(d.tmin[1])}° / ${r0(d.tmax[1])}°</span><span class="train" title="probabilité d'au moins 1 mm">${d.proba} %${d.pluie >= .5 ? " · " + r1(d.pluie) + " mm" : ""}</span></div>`).join("") +
-    `</div><p class="note">Bleu : minimales ; orange : maximales. À droite : probabilité d'au moins 1 mm dans la journée et cumul médian.</p>`;
+    <span class="tval">${r0(d.tmin[1])}° / ${r0(d.tmax[1])}°</span><span class="train" title="probabilité d'au moins 0,1 mm">${d.proba} %${d.pluie >= .5 ? " · " + r1(d.pluie) + " mm" : ""}</span></div>`).join("") +
+    `</div><p class="note">Bleu : minimales ; orange : maximales. À droite : probabilité d'au moins 0,1 mm dans la journée et cumul médian.</p>`;
 }
 function synth() {
   const pm = D.pm, ms = Object.keys(pm.m), day = pm.hrs.map((_, i) => i).filter(i => pm.hrs[i] >= 7 && pm.hrs[i] <= 20);
@@ -133,14 +133,15 @@ function synth() {
   const capm = per("cape").map(o => ({m: o.m, x: mx(o.v)})).filter(o => o.x != null), iso = per("iso0").map(o => ({m: o.m, x: M.med(o.v)})).filter(o => o.x != null);
   const sp = a => { const v = a.map(o => o.x).filter(x => x != null); return v.length > 1 ? mx(v) - mn(v) : 0; }, md = a => med(a.map(o => o.x));
   const hiLo = (a, f = r1) => { const v = a.filter(o => o.x != null).sort((p, q) => p.x - q.x); return v.length > 1 ? `${v[0].m} ${f(v[0].x)} → ${v[v.length - 1].m} ${f(v[v.length - 1].x)}` : ""; };
+  const sig = pm.hrs.map((_, i) => { const e = D.ens && D.ens.p[D.ens.hrs.indexOf(pm.hrs[i])]; return M.wet(pm.m, i, e && e.length ? Math.round(100 * e.filter(v => v >= .1).length / e.length) : null); });
   const wet = rain.filter(o => o.x >= 1).length, dry = rain.filter(o => o.x < .2).length, st = sp(tmax), sg = sp(gmax), split = wet > 0 && dry > 0;
   /* même règle que le bulletin : élevée si rafales ≤ 15 km/h et max ≤ 2 °C d'écart et accord sur la pluie */
   const lvl = sg <= 15 && st <= 2 && !split ? "h" : sg > 30 || st > 4 || (split && [2, 3].includes(wet)) ? "f" : "m";
-  const why = [`écart de ${r1(st)} °C sur le max`, `${r0(sg)} km/h sur les rafales`, split ? `pluie : ${wet} modèle(s) mouille(nt), ${dry} sec(s)` : wet === ms.length ? "tous annoncent de la pluie" : wet ? "" : "tous secs"].filter(Boolean);
-  const T = [["Max (7-20 h)", r1(md(tmax)) + " °C", hiLo(tmax)], ["Min", r1(md(tmin)) + " °C", hiLo(tmin)], ["Rafales max", r0(md(gmax)) + " km/h", hiLo(gmax, r0)], ["Pluie (24 h)", r1(md(rain)) + " mm", `${wet}/${ms.length} modèles ≥ 1 mm`]];
+  const why = [`écart de ${r1(st)} °C sur le max`, `${r0(sg)} km/h sur les rafales`, split ? `pluie : ${wet} modèle(s) mouille(nt), ${dry} sec(s)` : wet === ms.length ? "tous annoncent de la pluie" : wet ? "" : M.wetShort(sig) || "tous secs"].filter(Boolean);
+  const T = [["Pluie ou bruine", (s => s ? s[0].toUpperCase() + s.slice(1) : "Aucun signal")(M.wetShort(sig)), M.wetPhrase(sig, pm.hrs)], ["Max (7-20 h)", r1(md(tmax)) + " °C", hiLo(tmax)], ["Min", r1(md(tmin)) + " °C", hiLo(tmin)], ["Rafales max", r0(md(gmax)) + " km/h", hiLo(gmax, r0)], ["Pluie (24 h)", M.mm(md(rain), Math.max(0, ...rain.map(o => o.x || 0))), `${wet}/${ms.length} modèles ≥ 1 mm`]];
   if (capm.length) T.push(["CAPE max", r0(md(capm)) + " J/kg", hiLo(capm, r0)]);
   if (iso.length) T.push(["Isotherme 0 °C", r0(Math.round(md(iso) / 50) * 50) + " m", "médiane de la journée"]);
-  if (D.ens && D.ens.p.length) { const pp = D.ens.p.map(a => a.length ? a.filter(v => v >= .2).length / a.length : 0); T.push(["Proba pluie max", r0(mx(pp) * 100) + " %", `ensembles, ${D.ens.n} scénarios`]); }
+  if (D.ens && D.ens.p.length) { const pp = D.ens.p.map(a => a.length ? a.filter(v => v >= .1).length / a.length : 0); T.push(["Proba pluie max", r0(mx(pp) * 100) + " %", `ensembles, ${D.ens.n} scénarios`]); }
   $("cSynth").innerHTML = `<h2>${esc(M.dayLabel(D.S.date))} <span class="conf ${lvl}">${{h: "Confiance élevée", m: "Confiance moyenne", f: "Confiance faible"}[lvl]}</span></h2>
     <p class="note">${ms.length} modèles : ${esc(why.join(", "))}.${D.elev != null ? " Altitude de calcul " + r0(D.elev) + " m." : ""}</p>
     <div class="tiles">${T.map(([k, v, s]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("")}</div><p class="note" id="cRuns"></p>`;
