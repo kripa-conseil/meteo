@@ -6,10 +6,30 @@ const S = M.S = {place: store.get("meteo.place", M.PERPIGNAN), date: ymd(new Dat
 let favs = store.get("meteo.favs", null) || M.DEFAULT_FAVS.slice();
 const TABS = [["aujourdhui", "Aujourd'hui"], ["comparer", "Comparer"], ["montagne", "Montagne"], ["expert", "Expert"], ["formation", "Formation"]];
 
+/* ---------- radar seul, ouvert par le bouton « Radar à l'instant » du bulletin : #radar;lat;lon;nom ----------
+   Affiché sans attendre les prévisions. Le lieu du lien n'est pas enregistré : le dernier lieu choisi dans l'appli reste en mémoire. */
+function radarLink(h) {
+  const [, la, lo, nom] = h.split(";"), lat = parseFloat(la), lon = parseFloat(lo);
+  if (Math.abs(lat) <= 85 && Math.abs(lon) <= 180) {
+    let n = "Lieu du bulletin"; try { n = decodeURIComponent(nom || "").slice(0, 60) || n; } catch (e) {}
+    S.place = {n, lat, lon, sub: "lieu du bulletin"}; renderPlace();
+  }
+}
+M.tabs.radar = {load(S) {
+  /* une seule carte radar à la fois dans la page : on vide celle de l'onglet Aujourd'hui, rechargé au retour */
+  $("v-aujourdhui").innerHTML = ""; delete seen.aujourdhui;
+  $("v-radar").innerHTML = `<div class="card"><h2>Radar à l'instant</h2>${M.radarCard()}
+    <p class="note">Mosaïque des radars européens via RainViewer, 2 dernières heures, une image toutes les 10 min. Le radar voit mal la bruine : sous un ciel bas, elle peut tomber sans apparaître ici.</p>
+    <p class="links"><a class="btn alt" href="#aujourdhui">Voir le bulletin en direct</a></p></div>`;
+  return M.radarInit(S.place);
+}, redraw() { M.radarRedraw(); }};
+
 /* ---------- onglets (adresse #aujourdhui, #comparer…) ---------- */
 function route() {
-  const h = location.hash.slice(1);
-  S.tab = TABS.some(t => t[0] === h) ? h : "aujourdhui";
+  const h = location.hash.slice(1), radar = /^radar(;|$)/.test(h);
+  if (radar) radarLink(h);
+  else if ($("v-radar").innerHTML) { $("v-radar").innerHTML = ""; delete seen.radar; }
+  S.tab = radar ? "radar" : TABS.some(t => t[0] === h) ? h : "aujourdhui";
   document.querySelectorAll("nav.tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.t === S.tab ? "page" : "false"));
   document.querySelectorAll("section.view").forEach(v => v.hidden = v.id !== "v-" + S.tab);
   $("ctx").hidden = S.tab === "formation";
